@@ -465,7 +465,13 @@ func (c *Client) SyncCollection(ctx context.Context, path string, query *SyncQue
 	for _, resp := range ms.Responses {
 		p, err := resp.Path()
 		if err != nil {
-			if err, ok := err.(*internal.HTTPError); ok && err.Code == http.StatusNotFound {
+			// errors.As, not a type assertion: Response.Err returns a joined error
+			// wrapping HrefError and HTTPError, and a failed assertion's shadowed
+			// variable is a typed nil — appending it made every deleted response
+			// (a bare 404 status, the RFC 6578 §3.6 shape) fail the whole
+			// SyncCollection call with an error that panics when printed.
+			var httpErr *internal.HTTPError
+			if errors.As(err, &httpErr) && httpErr.Code == http.StatusNotFound {
 				ret.Deleted = append(ret.Deleted, p)
 			} else {
 				errs = append(errs, err)
