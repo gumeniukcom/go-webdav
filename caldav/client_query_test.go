@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/emersion/go-webdav/internal"
+	"github.com/gumeniukcom/go-webdav/internal"
 )
 
 const queryCalendarMalformedResponse = `<?xml version="1.0" encoding="utf-8"?>

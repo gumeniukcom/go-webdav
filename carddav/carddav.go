@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/emersion/go-vcard"
-	"github.com/emersion/go-webdav"
-	"github.com/emersion/go-webdav/internal"
+	"github.com/gumeniukcom/go-webdav"
+	"github.com/gumeniukcom/go-webdav/internal"
 )
 
 var CapabilityAddressBook = webdav.Capability("addressbook")
@@ -112,6 +112,15 @@ type AddressObject struct {
 	ContentLength int64
 	ETag          string
 	Card          vcard.Card
+
+	// Data holds the raw bytes of the vCard as stored by the backend. When set,
+	// GET and HEAD bodies, the address-data property (when the request carries
+	// no prop list) and the derived content length all come from these bytes
+	// verbatim; the parsed Card is not re-encoded. A backend that stores cards
+	// verbatim should always set it, so that what clients read is what was
+	// written — encoding a decoded card applies uniform escaping, which is not
+	// the encoding every backend stores.
+	Data []byte
 }
 
 // SyncQuery is the query struct represents a sync-collection request

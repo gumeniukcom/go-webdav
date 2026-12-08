@@ -9,8 +9,8 @@ import (
 
 	"github.com/emersion/go-vcard"
 
-	"github.com/emersion/go-webdav"
-	"github.com/emersion/go-webdav/internal"
+	"github.com/gumeniukcom/go-webdav"
+	"github.com/gumeniukcom/go-webdav/internal"
 )
 
 func minimalCard() vcard.Card {

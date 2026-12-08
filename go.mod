@@ -1,4 +1,4 @@
-module github.com/emersion/go-webdav
+module github.com/gumeniukcom/go-webdav
 
 go 1.13
 

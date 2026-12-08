@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/emersion/go-webdav/internal"
+	"github.com/gumeniukcom/go-webdav/internal"
 )
 
 func TestClientRemoveAll(t *testing.T) {

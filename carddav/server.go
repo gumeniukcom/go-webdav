@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/emersion/go-vcard"
-	"github.com/emersion/go-webdav"
-	"github.com/emersion/go-webdav/internal"
+	"github.com/gumeniukcom/go-webdav"
+	"github.com/gumeniukcom/go-webdav/internal"
 )
 
 type PutAddressObjectOptions struct {
@@ -316,7 +316,14 @@ func (b *backend) HeadGet(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	w.Header().Set("Content-Type", vcard.MIMEType)
-	if ao.ContentLength > 0 {
+	if len(ao.Data) > 0 {
+		// Verbatim: the stored bytes are the body, and their length is the only
+		// length. Encoding the parsed Card instead would both re-escape values
+		// and disagree with a ContentLength the backend may have set from the
+		// stored bytes.
+		w.Header().Set("Content-Type", vcard.MIMEType+"; charset=utf-8")
+		w.Header().Set("Content-Length", strconv.Itoa(len(ao.Data)))
+	} else if ao.ContentLength > 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(ao.ContentLength, 10))
 	}
 	if ao.ETag != "" {
@@ -327,6 +334,10 @@ func (b *backend) HeadGet(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if r.Method != http.MethodHead {
+		if len(ao.Data) > 0 {
+			_, err := w.Write(ao.Data)
+			return err
+		}
 		return vcard.NewEncoder(w).Encode(ao.Card)
 	}
 	return nil
@@ -543,6 +554,21 @@ func (b *backend) propFindAllAddressBooks(ctx context.Context, propfind *interna
 	return resps, nil
 }
 
+// addressDataRequestsWholeCard reports whether the requested address-data element
+// asks for the whole card: no prop children (absent, or allprop). A prop list asks
+// for a subset, which raw stored bytes cannot express — the caller falls back to
+// encoding the parsed Card.
+func addressDataRequestsWholeCard(raw *internal.RawXMLValue) bool {
+	if raw == nil {
+		return true
+	}
+	var req addressDataReq
+	if err := raw.Decode(&req); err != nil {
+		return false
+	}
+	return len(req.Props) == 0
+}
+
 func (b *backend) propFindAddressObject(ctx context.Context, propfind *internal.PropFind, ao *AddressObject) (*internal.Response, error) {
 	props := map[xml.Name]internal.PropFindFunc{
 		internal.CurrentUserPrincipalName: func(*internal.RawXMLValue) (interface{}, error) {
@@ -556,7 +582,12 @@ func (b *backend) propFindAddressObject(ctx context.Context, propfind *internal.
 			Type: vcard.MIMEType,
 		}),
 		// TODO: address-data can only be used in REPORT requests
-		addressDataName: func(*internal.RawXMLValue) (interface{}, error) {
+		addressDataName: func(raw *internal.RawXMLValue) (interface{}, error) {
+			if len(ao.Data) > 0 && addressDataRequestsWholeCard(raw) {
+				// Verbatim: the request asked for the whole card (no prop list),
+				// so the stored bytes are the answer.
+				return &addressDataResp{Data: ao.Data}, nil
+			}
 			var buf bytes.Buffer
 			if err := vcard.NewEncoder(&buf).Encode(ao.Card); err != nil {
 				return nil, err
@@ -566,7 +597,11 @@ func (b *backend) propFindAddressObject(ctx context.Context, propfind *internal.
 		},
 	}
 
-	if ao.ContentLength > 0 {
+	if len(ao.Data) > 0 {
+		props[internal.GetContentLengthName] = internal.PropFindValue(&internal.GetContentLength{
+			Length: int64(len(ao.Data)),
+		})
+	} else if ao.ContentLength > 0 {
 		props[internal.GetContentLengthName] = internal.PropFindValue(&internal.GetContentLength{
 			Length: ao.ContentLength,
 		})
